@@ -1,0 +1,15 @@
+# Secrets: NEVER commit (Robinhood / Coinbase keys)
+.env
+.env.*
+
+# Live bots: wallets, logs, settings; change constantly (back up separately)
+bots/
+
+# Generated
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+results/
+paper/
+data/*.csv

@@ -1,0 +1,1381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crypto Paper Trader</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Ccircle cx=%228%22 cy=%228%22 r=%227%22 fill=%22%232f6fed%22/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #f5f6f8; --card: #ffffff; --ink: #1c2230; --muted: #687085; --line: #e3e6ec;
+    --accent: #2f6fed; --accent-ink: #ffffff; --soft: #eef3ff;
+    --up: #138a5e; --down: #d23c4b; --warn: #b7791f;
+    --radius: 12px; --shadow: 0 1px 2px rgba(20, 30, 50, .06), 0 2px 8px rgba(20, 30, 50, .04);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #11141a; --card: #1a1f28; --ink: #e8ebf1; --muted: #9098aa; --line: #2b3240;
+      --accent: #5b8cff; --soft: #1f2a42; --up: #35c08a; --down: #ff6b78; --warn: #e2b04a;
+      --shadow: none;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+         background: var(--bg); color: var(--ink); }
+  .topbar { position: sticky; top: 0; z-index: 5; background: var(--card); border-bottom: 1px solid var(--line); }
+  header { display: flex; align-items: center; gap: 12px; padding: 14px 24px 10px; }
+  header h1 { font-size: 17px; margin: 0; font-weight: 650; }
+  .pill { font-size: 12px; padding: 3px 10px; border-radius: 999px; background: var(--soft); color: var(--accent); font-weight: 600; }
+  .status { margin-left: auto; display: flex; align-items: center; gap: 8px; font-weight: 600; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
+  .dot.on { background: var(--up); box-shadow: 0 0 0 4px color-mix(in srgb, var(--up) 20%, transparent); }
+  .dot.err { background: var(--down); }
+
+  main { display: grid; grid-template-columns: 340px 1fr; gap: 20px; padding: 20px 24px; max-width: 1400px; margin: 0 auto; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+  .card h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted);
+             margin: 0 0 10px; font-weight: 650; }
+
+  /* settings */
+  .left { display: grid; gap: 20px; align-content: start; }
+  .settings { padding: 18px; }
+  .step { margin-top: 14px; }
+  .step-h { font-weight: 650; margin-bottom: 5px; }
+  .step-h em { font-style: normal; display: inline-grid; place-items: center; width: 19px; height: 19px; border-radius: 50%;
+               background: var(--soft); color: var(--accent); font-size: 11.5px; margin-right: 6px; }
+  .muted { color: var(--muted); }
+  .row { display: flex; gap: 6px; }
+  .txt { flex: 1; min-width: 0; font: 12.5px ui-monospace, Consolas, monospace; color: var(--ink); background: var(--bg);
+         border: 1.5px solid var(--line); border-radius: 8px; padding: 8px 9px; }
+  .txt:focus { outline: none; border-color: var(--accent); }
+  .sbtn { font: inherit; font-weight: 650; font-size: 13px; padding: 7px 12px; border-radius: 8px; cursor: pointer;
+          border: 1.5px solid var(--line); background: var(--card); color: var(--ink); white-space: nowrap; }
+  .sbtn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .sbtn:disabled { opacity: .5; cursor: default; }
+  .linkish { background: none; border: 0; padding: 0; color: var(--muted); text-decoration: underline; cursor: pointer; font: inherit; font-size: 12px; margin-top: 12px; }
+  .field { margin-bottom: 18px; }
+  .label { font-weight: 600; margin-bottom: 6px; display: flex; justify-content: space-between; align-items: baseline; }
+  .label small { color: var(--muted); font-weight: 500; }
+  .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
+  .seg button, .choice { font: inherit; color: var(--ink); background: var(--bg); border: 1.5px solid var(--line);
+             border-radius: 9px; padding: 9px 6px; cursor: pointer; font-weight: 600; }
+  .seg button:hover, .choice:hover { border-color: var(--accent); }
+  .seg button.sel, .choice.sel { background: var(--soft); border-color: var(--accent); color: var(--accent); }
+  .choices { display: grid; gap: 6px; }
+  .choice { text-align: left; padding: 9px 11px; }
+  .choice span { display: block; font-weight: 450; font-size: 12.5px; color: var(--muted); margin-top: 1px; }
+  .choice.sel span { color: var(--ink); opacity: .8; }
+  .choice span.rec { display: inline; font-size: 11px; font-weight: 700; color: var(--up); background: color-mix(in srgb, var(--up) 14%, transparent);
+                     padding: 1px 7px; border-radius: 6px; margin-left: 6px; opacity: 1; }
+  details.more { margin-top: 2px; }
+  details.more summary { cursor: pointer; font-size: 13px; color: var(--muted); font-weight: 600; padding: 6px 2px; }
+  details.more .choices { margin-top: 6px; }
+  .choice span.rec.warn-tag { color: var(--warn); background: color-mix(in srgb, var(--warn) 14%, transparent); }
+  .time-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .time-grid label { font-size: 12px; color: var(--muted); text-align: center; }
+  input[type=number] { width: 100%; font: inherit; font-weight: 600; color: var(--ink); background: var(--bg);
+             border: 1.5px solid var(--line); border-radius: 9px; padding: 8px 8px; text-align: center; }
+  input[type=number]:focus { outline: none; border-color: var(--accent); }
+  .money-input { position: relative; }
+  .money-input span { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--muted); font-weight: 600; }
+  .money-input input { text-align: left; padding-left: 24px; }
+  .pct-input input { padding-left: 11px; }
+  .pct-input .suffix { left: auto; right: 12px; }
+  .summary { margin-top: 6px; font-size: 13px; color: var(--accent); font-weight: 600; }
+  .info { background: var(--bg); border-radius: 9px; padding: 10px 12px; font-size: 13px; margin-bottom: 14px; min-height: 40px; }
+  .info b { font-weight: 650; }
+  .bad { color: var(--down); } .ok { color: var(--up); } .warn { color: var(--warn); }
+  .actions { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; }
+  .btn { font: inherit; font-weight: 700; font-size: 15px; border-radius: 10px; padding: 11px; cursor: pointer; border: 0; }
+  .btn.run { background: var(--accent); color: var(--accent-ink); }
+  .btn.stop { background: var(--bg); color: var(--ink); border: 1.5px solid var(--line); }
+  .btn:disabled { opacity: .4; cursor: not-allowed; }
+  .fresh { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); margin-top: 10px; }
+  .error { color: var(--down); font-size: 13px; margin-top: 10px; white-space: pre-wrap; }
+  fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+  fieldset:disabled { opacity: .55; }
+
+  /* dashboard */
+  .right { display: grid; gap: 20px; min-width: 0; align-content: start; }
+  .wallet { display: grid; grid-template-columns: 1.3fr 1fr 1fr 1fr 1fr; gap: 12px; }
+  @media (max-width: 1100px) { .wallet { grid-template-columns: 1fr 1fr; } }
+  .stat { padding: 14px 16px; }
+  .stat .k { color: var(--muted); font-size: 12.5px; font-weight: 600; }
+  .stat .v { font-size: 22px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .stat .s { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .stat.big .v { font-size: 30px; }
+  .up { color: var(--up) !important; } .down { color: var(--down) !important; }
+  .strip { display: flex; flex-wrap: wrap; gap: 8px 28px; padding: 12px 16px; font-size: 13.5px; }
+  .strip div span { color: var(--muted); margin-right: 6px; }
+  .strip b { font-variant-numeric: tabular-nums; }
+  .chart-card { padding: 16px; }
+  .chart-coins { margin-bottom: 12px; display: flex; flex-wrap: wrap; gap: 6px; }
+  .chart-coins button { flex: 0 0 auto; min-width: 58px; }
+  .chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .chip { font: inherit; font-weight: 650; padding: 8px 4px; border-radius: 9px; border: 1.5px solid var(--line);
+          background: var(--bg); color: var(--ink); cursor: pointer; }
+  .chip:hover { border-color: var(--accent); }
+  .chip.on { background: var(--soft); border-color: var(--accent); color: var(--accent); }
+  .chip small { display: block; font-weight: 500; font-size: 10.5px; color: var(--muted); }
+  .coin-links { margin-top: 6px; font-size: 12px; }
+  .coin-links .linkish { margin-top: 0; font-size: 12px; }
+  #coinsCount, #bCoinsCount { margin-left: 8px; }
+  .chart-coins button { padding: 6px; font-size: 13px; }
+  .chart-head { display: flex; align-items: baseline; gap: 16px; margin-bottom: 8px; }
+  .legend { display: flex; gap: 14px; font-size: 12.5px; color: var(--muted); margin-left: auto; }
+  .legend i { display: inline-block; width: 0; height: 0; margin-right: 5px; vertical-align: middle; }
+  .tri-up { border: 6px solid transparent; border-bottom: 9px solid var(--up); border-top: 0; }
+  .tri-dn { border: 6px solid transparent; border-top: 9px solid var(--down); border-bottom: 0; }
+  .chart-wrap { position: relative; }
+  .quote-big { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .quote-chg { font-size: 13.5px; font-weight: 600; font-variant-numeric: tabular-nums; margin-top: 1px; }
+  .ranges { display: flex; gap: 4px; margin-top: 10px; border-top: 1px solid var(--line); padding-top: 10px; flex-wrap: wrap; }
+  .ranges button { font: inherit; font-size: 12.5px; font-weight: 700; padding: 6px 12px; border-radius: 7px; border: 0;
+                   background: none; color: var(--muted); cursor: pointer; }
+  .ranges button:hover { color: var(--ink); background: var(--bg); }
+  .ranges button.sel { color: var(--accent); background: var(--soft); }
+  .ranges button[data-v=LIVE]::before { content: "● "; color: var(--down); font-size: 10px; }
+  .chart-src { margin-left: auto; align-self: center; font-size: 12px; color: var(--muted); }
+  .note { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: 13px; pointer-events: none; text-align: center; padding: 0 20px; }
+  .legend i.ln { display: inline-block; width: 14px; height: 0; border: 0; border-top: 2px solid; margin-right: 5px; vertical-align: middle; }
+  canvas { width: 100%; display: block; }
+  #priceChart { height: 320px; } #walletChart { height: 160px; }
+  .tip { position: absolute; pointer-events: none; background: var(--ink); color: var(--card); font-size: 12px;
+         padding: 6px 9px; border-radius: 7px; white-space: nowrap; transform: translate(-50%, -115%); display: none; z-index: 2; }
+  .empty { color: var(--muted); text-align: center; padding: 50px 10px; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 13.5px; }
+  th { text-align: left; color: var(--muted); font-weight: 600; font-size: 12px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  td { padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  tr:last-child td { border-bottom: 0; }
+  .tag { font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 6px; }
+  .tag.buy { background: color-mix(in srgb, var(--up) 15%, transparent); color: var(--up); }
+  .tag.sell { background: color-mix(in srgb, var(--down) 15%, transparent); color: var(--down); }
+  .table-card { padding: 16px; }
+  details.fold { padding: 0; }
+  details.fold > summary { list-style: none; display: flex; align-items: baseline; gap: 10px; padding: 16px; cursor: pointer; }
+  details.fold > summary::-webkit-details-marker { display: none; }
+  details.fold > summary h2 { margin: 0; }
+  details.fold > summary::after { content: "▸"; margin-left: auto; color: var(--muted); }
+  details.fold[open] > summary::after { content: "▾"; }
+  details.fold[open] > summary { padding-bottom: 8px; }
+  details.fold > :not(summary) { margin: 0 16px 16px; width: calc(100% - 32px); }
+  .fold-note { font-size: 12.5px; color: var(--muted); font-weight: 500; }
+  .scroll { max-height: 340px; overflow: auto; }
+  details { padding: 14px 16px; }
+  summary { cursor: pointer; font-weight: 650; color: var(--muted); }
+  /* tabs */
+  .tabs { display: flex; gap: 3px; padding: 0 24px; overflow-x: auto; align-items: flex-end; }
+  .tab { font: inherit; font-weight: 650; font-size: 13.5px; padding: 8px 14px 9px; border: 1.5px solid transparent; border-bottom: 0;
+         border-radius: 9px 9px 0 0; background: none; color: var(--muted); cursor: pointer; display: flex; align-items: center;
+         gap: 7px; white-space: nowrap; margin-bottom: -1px; }
+  .tab:hover { color: var(--ink); }
+  .tab.sel { color: var(--ink); background: var(--bg); border-color: var(--line); }
+  .tab .dot { width: 7px; height: 7px; }
+  .tab .dot.on { box-shadow: none; }
+  .tab.add { font-size: 19px; line-height: 1; padding: 5px 13px 8px; color: var(--accent); }
+  .tab.right { margin-left: auto; }
+  .realtag { font-size: 10px; font-weight: 800; letter-spacing: .04em; color: #fff; background: var(--down); padding: 1px 6px; border-radius: 5px; }
+  .pill.real { background: color-mix(in srgb, var(--down) 15%, transparent); color: var(--down); }
+  .name-input { width: 100%; font: inherit; font-weight: 700; font-size: 16px; color: var(--ink); background: var(--bg);
+                border: 1.5px solid var(--line); border-radius: 9px; padding: 8px 10px; }
+  .name-input:focus { outline: none; border-color: var(--accent); }
+  .conn-line { font-size: 12.5px; margin-top: 7px; }
+  .switch { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; cursor: pointer; }
+  .switch input { margin-top: 3px; }
+  .switch b { display: block; font-size: 14px; }
+  .bot-links { display: flex; gap: 14px; flex-wrap: wrap; }
+  .bot-links .linkish { margin-top: 10px; }
+  .linkish.danger { color: var(--down); }
+  .acct { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 22px; padding: 12px 16px; font-size: 13.5px; }
+  .acct .k { color: var(--muted); font-weight: 600; }
+  .acct b { font-variant-numeric: tabular-nums; }
+  .acct .big { font-size: 18px; font-weight: 700; }
+  .acct .linkish { margin: 0 0 0 auto; }
+  .banner { padding: 11px 14px; border-radius: 10px; font-size: 13px; margin-bottom: 14px; }
+  .banner.real { background: color-mix(in srgb, var(--down) 12%, transparent); color: var(--ink); border: 1.5px solid var(--down); }
+  .banner.sim { background: var(--soft); }
+  /* settings page */
+  .settings-view { max-width: 1150px; margin: 0 auto; padding: 20px 24px; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
+  @media (max-width: 900px) { .settings-view { grid-template-columns: 1fr; } }
+  .conn { padding: 18px; display: grid; gap: 10px; align-content: start; }
+  .conn h3 { margin: 0; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+  .conn ol { margin: 0; padding-left: 20px; font-size: 13px; display: grid; gap: 4px; }
+  .conn textarea { width: 100%; min-height: 90px; font: 12px ui-monospace, Consolas, monospace; color: var(--ink); background: var(--bg);
+                   border: 1.5px solid var(--line); border-radius: 8px; padding: 8px; resize: vertical; }
+  .result { font-size: 13px; background: var(--bg); border-radius: 9px; padding: 10px 12px; display: none; }
+  .result.show { display: block; }
+  .result table { font-size: 12.5px; margin-top: 6px; }
+  .result td, .result th { padding: 4px 8px; }
+  details.danger summary { color: var(--down); font-size: 13px; }
+  details.danger { padding: 4px 0 0; }
+  pre { font: 12px/1.5 ui-monospace, Consolas, monospace; white-space: pre-wrap; margin: 10px 0 0; max-height: 300px; overflow: auto; }
+</style>
+</head>
+<body>
+<div class="topbar">
+<header>
+  <h1>Crypto Paper Trader</h1>
+  <span class="pill" id="moneyPill">Simulated money · no real orders</span>
+  <div class="status"><span class="dot" id="dot"></span><span id="statusText">Idle</span></div>
+</header>
+<nav class="tabs" id="tabs"></nav>
+</div>
+
+<main id="mainView">
+  <!-- ======================= SETTINGS ======================= -->
+  <div class="left">
+  <section class="card settings" id="testPanel">
+    <fieldset id="form">
+      <div class="field">
+        <div class="label">Coins <small>pick any combination</small></div>
+        <div class="chips" id="coins"></div>
+        <div class="coin-links"><button class="linkish" id="coinsAll">Select all</button> · <button class="linkish" id="coinsOne">Just BTC</button><span class="muted" id="coinsCount"></span></div>
+      </div>
+
+      <div class="field">
+        <div class="label">Decide every <small>adds up to one interval</small></div>
+        <div class="time-grid">
+          <div><input type="number" id="days" min="0" value="1"><label for="days">days</label></div>
+          <div><input type="number" id="hours" min="0" value="0"><label for="hours">hours</label></div>
+          <div><input type="number" id="minutes" min="0" value="0"><label for="minutes">minutes</label></div>
+          <div><input type="number" id="seconds" min="0" value="0"><label for="seconds">seconds</label></div>
+        </div>
+        <div class="summary" id="intervalSummary">Every 1 day</div>
+      </div>
+
+      <div class="field">
+        <div class="label">Strategy</div>
+        <div class="choices" id="strategy">
+          <button class="choice sel" data-v="trend_team">Trend team <span class="rec">recommended</span><span>Three trend rules voting (50-day trend, 3-day vs 50-day crossover, 33-day breakouts): in when any says the coin is rising. Two safeguards: other coins are only held while BTC is also trending up, and jumpy coins get smaller positions.</span></button>
+          <button class="choice" data-v="trend_crash">Trend + crash <span class="rec">beat Trend team in testing</span><span>Trend team, plus Crash bounce trades with the money Trend team leaves in cash (buy after a 15%+ fall in 24 h, sell at +10% or after 3 days, sized like Trend team). Use 1-hour decisions. Tested on 9 coins at 1.9% cost: +66% vs +61% a year (2019–22), +38% vs +28% (2023–25), about even in the last year.</span></button>
+          <details class="more" id="moreStrategies">
+            <summary>The team members on their own</summary>
+            <div class="choices">
+              <button class="choice" data-v="trend_filter">Long trend only<span>In while the price is clearly above its 50-day average, cash otherwise.</span></button>
+              <button class="choice" data-v="ma_crossover">Trend crossover<span>In while the 3-day average is above the 50-day average.</span></button>
+              <button class="choice" data-v="breakout">Buy breakouts<span>Buys at a new 33-day high, sells at a new 17-day low.</span></button>
+              <button class="choice" data-v="crash_bounce">Crash bounce <span class="rec">use 1-hour decisions</span><span>Buys after a 15%+ crash within 24 hours, sells at +10% or after 3 days. Made money at 1.9% cost on all 9 coins in testing; trades a few times a year per coin, sits in cash otherwise. Wins are capped at about +8%, a crash that keeps going can lose 30%.</span></button>
+            </div>
+          </details>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="label">Starting wallet</div>
+        <div class="money-input"><span>$</span><input type="number" id="balance" min="20" value="1000"></div>
+      </div>
+
+      <div class="field">
+        <div class="label">Live prices from</div>
+        <div class="seg" id="feed">
+          <button data-v="robinhood" class="sel">Robinhood</button>
+          <button data-v="coinbase">Coinbase</button>
+          <button data-v="replay">Demo</button>
+          <button data-v="past">Past prices</button>
+        </div>
+      </div>
+
+      <div id="pastFields" style="display:none">
+        <div class="field">
+          <div class="label">Test period <small>ends today</small></div>
+          <div class="seg" id="period">
+            <button data-v="1W">1W</button><button data-v="1M">1M</button><button data-v="3M">3M</button>
+            <button data-v="1Y" class="sel">1Y</button><button data-v="2Y">2Y</button><button data-v="ALL">All</button>
+          </div>
+        </div>
+        <div class="field">
+          <div class="label">Cost per buy + sell <small>Robinhood measured ~1.9%</small></div>
+          <div class="money-input pct-input"><input type="number" id="cost" min="0" max="20" step="0.1" value="1.9"><span class="suffix">%</span></div>
+        </div>
+      </div>
+
+    </fieldset>
+
+    <div class="info" id="info">Checking prices…</div>
+
+    <div class="actions">
+      <button class="btn run" id="runBtn">▶ Run</button>
+      <button class="btn stop" id="stopBtn" disabled>■ Stop</button>
+    </div>
+    <label class="fresh"><input type="checkbox" id="fresh"> Start a fresh wallet (erase the saved one for these settings)</label>
+    <div class="error" id="err"></div>
+  </section>
+
+  <!-- =================== SCHEDULED BOT PANEL =================== -->
+  <section class="card settings" id="botPanel" style="display:none">
+    <div class="field">
+      <div class="label">Bot name <small>click to rename</small></div>
+      <input class="name-input" id="bName" maxlength="40" autocomplete="off" spellcheck="false">
+    </div>
+    <div id="bBanner"></div>
+    <fieldset id="bForm">
+      <div class="field">
+        <div class="label">Coins <small>pick any combination</small></div>
+        <div class="chips" id="bCoins"></div>
+        <div class="coin-links"><button class="linkish" id="bCoinsAll">Select all</button> · <button class="linkish" id="bCoinsOne">Just BTC</button><span class="muted" id="bCoinsCount"></span></div>
+      </div>
+      <div class="field">
+        <div class="label">Decide every <small>at least 1 minute</small></div>
+        <div class="time-grid">
+          <div><input type="number" id="b_days" min="0" value="1"><label for="b_days">days</label></div>
+          <div><input type="number" id="b_hours" min="0" value="0"><label for="b_hours">hours</label></div>
+          <div><input type="number" id="b_minutes" min="0" value="0"><label for="b_minutes">minutes</label></div>
+          <div><input type="number" id="b_seconds" min="0" value="0"><label for="b_seconds">seconds</label></div>
+        </div>
+        <div class="summary" id="bIntervalSummary">Every 1 day</div>
+      </div>
+      <div class="field">
+        <div class="label">Strategy</div>
+        <div id="bStrategyWrap"></div>
+      </div>
+      <div class="field">
+        <div class="label">Exchange <small>prices + your account</small></div>
+        <div class="seg" id="bExchange">
+          <button data-v="robinhood" class="sel">Robinhood</button>
+          <button data-v="coinbase">Coinbase</button>
+        </div>
+        <div class="conn-line" id="bConn"></div>
+      </div>
+      <div class="field">
+        <div class="label">Wallet for this bot <small id="bAmountNote">split between its coins</small></div>
+        <div class="money-input"><span>$</span><input type="number" id="bAmount" min="0" step="1" value="0"></div>
+        <div class="conn-line" id="bAcctLine"></div>
+      </div>
+      <div class="field">
+        <label class="switch"><input type="checkbox" id="bReal"><span><b>Real orders</b><span id="bRealNote" class="muted"></span></span></label>
+      </div>
+    </fieldset>
+
+    <div class="info" id="bInfo"></div>
+    <div class="actions">
+      <button class="btn run" id="bStart">▶ Start</button>
+      <button class="btn stop" id="bStop" disabled>■ Stop</button>
+    </div>
+    <div class="bot-links">
+      <button class="linkish" id="bSave" style="display:none">Save changes</button>
+      <button class="linkish" id="bReset">Erase wallet &amp; start over</button>
+      <button class="linkish danger" id="bDelete">Delete this bot</button>
+    </div>
+    <div class="error" id="bErr"></div>
+  </section>
+  </div>
+
+  <!-- ======================= DASHBOARD ======================= -->
+  <section class="right">
+    <div class="card acct" id="acctStrip" style="display:none"></div>
+    <div class="wallet">
+      <div class="card stat big"><div class="k">Wallet total</div><div class="v" id="wTotal">$—</div><div class="s" id="wPnl">—</div></div>
+      <div class="card stat"><div class="k">Cash</div><div class="v" id="wCash">$—</div><div class="s">ready to buy</div></div>
+      <div class="card stat"><div class="k" id="wCoinLabel">Coin held</div><div class="v" id="wCoin">—</div><div class="s" id="wCoinVal">—</div></div>
+      <div class="card stat"><div class="k">If you'd just held</div><div class="v" id="wHold">—</div><div class="s" id="wHoldSub">since this wallet started</div></div>
+      <div class="card stat"><div class="k">Coins vs just holding</div><div class="v" id="wCoins">—</div><div class="s" id="wCoinsSub">—</div></div>
+    </div>
+
+    <div class="card strip">
+      <div><span>Price</span><b id="sPrice">—</b></div>
+      <div><span>Buy at</span><b id="sAsk">—</b></div>
+      <div><span>Sell at</span><b id="sBid">—</b></div>
+      <div><span>Cost per round trip</span><b id="sSpread">—</b></div>
+      <div><span>Next decision</span><b id="sNext">—</b></div>
+      <div><span>Buys + sells</span><b id="sTrades">—</b></div>
+    </div>
+
+    <details class="card table-card fold" id="coinsCard" style="display:none" open>
+      <summary><h2>Each coin</h2><span class="fold-note" id="coinsNote"></span></summary>
+      <table>
+        <thead><tr><th>Coin</th><th>Wallet</th><th>Result</th><th>Just holding</th><th>Coins vs holding</th><th>Trades</th><th>Now</th></tr></thead>
+        <tbody id="coinRows"></tbody>
+      </table>
+    </details>
+
+    <div class="card chart-card">
+      <div class="seg chart-coins" id="chartCoins" style="display:none"></div>
+      <div class="chart-head">
+        <div>
+          <h2 style="margin:0 0 4px" id="chartTitle">Price</h2>
+          <div class="quote-big" id="cPrice">—</div>
+          <div class="quote-chg" id="cChange">&nbsp;</div>
+        </div>
+        <div class="legend" id="legend"><span><i class="tri-up"></i>buy</span><span><i class="tri-dn"></i>sell</span></div>
+      </div>
+      <div class="chart-wrap"><canvas id="priceChart" height="320"></canvas><div class="tip" id="tip1"></div><div class="note" id="cNote"></div></div>
+      <div class="ranges" id="ranges">
+        <button data-v="LIVE">LIVE</button><button data-v="1D" class="sel">1D</button><button data-v="1W">1W</button>
+        <button data-v="1M">1M</button><button data-v="3M">3M</button><button data-v="1Y">1Y</button><button data-v="ALL">ALL</button>
+        <span class="chart-src" id="cSrc"></span>
+      </div>
+    </div>
+
+    <div class="card chart-card">
+      <div class="chart-head"><h2 style="margin:0">Wallet value</h2></div>
+      <div class="chart-wrap"><canvas id="walletChart" height="160"></canvas><div class="tip" id="tip2"></div></div>
+    </div>
+
+    <details class="card table-card fold" id="fillsCard">
+      <summary><h2>Buy / sell history</h2><span class="fold-note" id="fillsNote">no trades yet</span></summary>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>Time</th><th>Coin</th><th>Action</th><th>Amount</th><th>Price</th><th>Value</th><th>Why</th></tr></thead>
+          <tbody id="fills"><tr><td colspan="7" class="empty">No trades yet</td></tr></tbody>
+        </table>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary>Activity log</summary>
+      <pre id="log"></pre>
+    </details>
+  </section>
+</main>
+
+<div class="settings-view" id="settingsView" style="display:none">
+  <section class="card conn" id="rhConn">
+    <h3><span class="dot" id="rhDot"></span>Robinhood</h3>
+    <div class="muted" id="rhState"></div>
+    <div id="rhSetup">
+      <ol>
+        <li id="rhStep1">Create a key pair on this computer: <button class="sbtn primary" id="rhGen">Create key pair</button></li>
+        <li id="rhStep2" style="display:none">Copy this public key:
+          <div class="row" style="margin-top:4px"><input class="txt" id="rhPub" readonly><button class="sbtn" id="rhCopy">Copy</button></div></li>
+        <li>On robinhood.com (classic web) → Account → Settings → Crypto → API Trading → <b>+ Add key</b>. Paste the public key and turn on the <b>read</b> permissions only (accounts, holdings, market data). Leave "place orders" off.</li>
+        <li>Paste the API key Robinhood shows you:
+          <div class="row" style="margin-top:4px"><input class="txt" id="rhApi" type="password" placeholder="rh-api-…" autocomplete="off" spellcheck="false"><button class="sbtn primary" id="rhSave">Save &amp; test</button></div>
+          <div class="muted" id="rhApiNow" style="margin-top:4px"></div></li>
+      </ol>
+    </div>
+    <div class="row"><button class="sbtn" id="rhTest">Test connection</button></div>
+    <div class="result" id="rhResult"></div>
+    <details class="danger" id="rhDanger" style="display:none">
+      <summary>Replace the key pair…</summary>
+      <div class="muted" style="font-size:12.5px;margin:6px 0">Makes a new key pair. Your current Robinhood API key stops working until you add the new public key on Robinhood. Type REPLACE to confirm.</div>
+      <div class="row"><input class="txt" id="rhReplaceTxt" placeholder="REPLACE" autocomplete="off"><button class="sbtn" id="rhReplace">Replace</button></div>
+    </details>
+  </section>
+
+  <section class="card conn" id="cbConn">
+    <h3><span class="dot" id="cbDot"></span>Coinbase</h3>
+    <div class="muted" id="cbState"></div>
+    <ol>
+      <li>Go to the Coinbase Developer Platform (portal.cdp.coinbase.com) → API keys → <b>Create API key</b> (a Secret API key).</li>
+      <li>Under API restrictions keep only <b>View</b> on. In Advanced settings choose <b>ECDSA</b> as the signature algorithm.</li>
+      <li>Create &amp; download the key file, open it in Notepad, and paste everything here:</li>
+    </ol>
+    <textarea id="cbText" placeholder='{ "name": "organizations/…/apiKeys/…", "privateKey": "-----BEGIN EC PRIVATE KEY-----…" }' spellcheck="false"></textarea>
+    <div class="row"><button class="sbtn primary" id="cbSave">Save &amp; test</button><button class="sbtn" id="cbTest">Test connection</button></div>
+    <div class="result" id="cbResult"></div>
+  </section>
+
+  <section class="card conn">
+    <h3>Background bots</h3>
+    <div class="muted" style="font-size:13px">Your scheduled bots run in the background, with no window, and keep trading while this page is closed.</div>
+    <label class="switch"><input type="checkbox" id="autoStart"><span><b>Start with Windows</b><span class="muted" id="autoNote"></span></span></label>
+    <div class="row"><button class="sbtn" id="shutBtn">Shut down the dashboard and all bots</button></div>
+    <div class="muted" id="shutNote" style="font-size:12.5px"></div>
+    <div class="muted" id="verNote" style="font-size:12.5px"></div>
+  </section>
+
+  <section class="card conn">
+    <h3><span class="dot" id="lockDot"></span>Real orders</h3>
+    <div id="lockState" style="font-size:13.5px"></div>
+    <div class="muted" style="font-size:12.5px">The lock lives in config.toml under [live] (tools.bat → 6). While it's locked, no bot can place a real order, whatever its switch says. Each bot also has its own Real orders switch, off by default.</div>
+  </section>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const REASONS = { signal: "strategy", stop_loss: "stop-loss", take_profit: "take-profit",
+                  daily_loss_limit: "daily loss limit", max_drawdown: "max loss limit" };
+let state = null, previewTimer = null, lastPreviewKey = "", wasRunning = false, wasRunningInfo = false;
+
+// ---------------------------------------------------------------- formatting
+const esc = t => String(t ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const fmtUsd = v => v == null ? "$—" : (v < 0 ? "-$" : "$") + Math.abs(v).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+function fmtPrice(v) {
+  if (v == null) return "—";
+  if (v >= 1000) return "$" + v.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  if (v >= 1) return "$" + v.toFixed(4);
+  return "$" + v.toFixed(6);
+}
+function fmtQty(v) {
+  if (v == null) return "—";
+  if (v === 0) return "0";
+  if (v >= 1000) return v.toLocaleString(undefined, {maximumFractionDigits: 2});
+  return parseFloat(v.toFixed(8)).toString();
+}
+const fmtPct = (v, d = 2) => v == null ? "—" : (v > 0 ? "+" : "") + (v * 100).toFixed(d) + "%";
+function fmtAxis(t, span) {
+  const d = new Date(t);
+  if (span < 2 * 86400e3) return d.toLocaleTimeString(undefined, {hour: "numeric", minute: "2-digit"});
+  if (span < 200 * 86400e3) return d.toLocaleDateString(undefined, {month: "short", day: "numeric"});
+  return d.toLocaleDateString(undefined, {month: "short", year: "numeric"});
+}
+const fmtTime = iso => { const d = new Date(iso), o = {month: "short", day: "numeric", hour: "2-digit", minute: "2-digit"};
+  if (d.getFullYear() !== new Date().getFullYear()) o.year = "numeric"; return d.toLocaleString(undefined, o); };
+function fmtDuration(sec) {
+  sec = Math.max(0, Math.round(sec));
+  const parts = [], u = [["day", 86400], ["hour", 3600], ["minute", 60], ["second", 1]];
+  for (const [n, s] of u) { if (sec >= s) { const k = Math.floor(sec / s); sec -= k * s; parts.push(k + " " + n + (k > 1 ? "s" : "")); } }
+  return parts.join(" ") || "0 seconds";
+}
+function shortDuration(sec) {
+  sec = Math.max(0, Math.round(sec));
+  const d = Math.floor(sec / 86400), h = Math.floor(sec % 86400 / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60;
+  return (d ? d + "d " : "") + (d || h ? h + "h " : "") + (d || h || m ? m + "m " : "") + s + "s";
+}
+
+// ---------------------------------------------------------------- settings
+const SHORT_TERM = ["crash_bounce"];   // need hourly (or faster) decisions
+function shortTermNote(strat, secs) {
+  if (strat === "trend_crash") return secs > 3600
+    ? `<span class="bad">Trend + crash needs decisions every hour (or faster) to catch crashes; at every ${fmtDuration(secs)} its crash part can't work properly.</span>`
+    : (secs < 3600 ? `<span class="muted">Trend + crash was tested with 1-hour decisions.</span>` : "");
+  if (!SHORT_TERM.includes(strat)) return "";
+  if (secs > 3600) return `<span class="bad">Crash bounce needs decisions every hour (or faster) to catch crashes; at every ${fmtDuration(secs)} it reacts too late.</span>`;
+  return `<span class="muted">Crash bounce sits in cash until a crash, so expect only a few trades a year per coin.</span>`;
+}
+function openGroup(strat, trendId, shortId) {
+  if (!strat || strat === "trend_team" || strat === "trend_crash") return;
+  $(trendId).open = true;
+}
+function seg(id, onChange) {
+  const el = $(id);
+  el.addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    e.preventDefault();
+    el.querySelectorAll("button").forEach(x => x.classList.toggle("sel", x === b));
+    if (onChange) onChange(); else if (id !== "chartCoins") settingsChanged();
+  });
+  return () => { const x = el.querySelector(".sel"); return x ? x.dataset.v : null; };
+}
+function setSeg(id, v) { $(id).querySelectorAll("button").forEach(x => x.classList.toggle("sel", x.dataset.v === v)); }
+let COINS = ["BTC", "ETH", "DOGE", "SOL", "XRP", "ADA", "BCH", "ZEC", "BNB"], COIN_NAMES = {}, COIN_NOTES = {};
+let selected = ["BTC"];
+function getCoin() { return selected.length === 1 ? selected[0] : "MULTI"; }
+function coinList(list) { return list.length <= 3 ? list.join(", ").replace(/, ([^,]*)$/, " and $1") : `${list.length} coins`; }
+function renderCoins() {
+  $("coins").innerHTML = COINS.map(c => `<button class="chip${selected.includes(c) ? " on" : ""}" data-v="${c}" title="${esc(COIN_NAMES[c] || c)}${COIN_NOTES[c] ? " (" + esc(COIN_NOTES[c]) + ")" : ""}">${c}<small>${esc(COIN_NAMES[c] || "")}</small></button>`).join("");
+  $("coinsCount").textContent = selected.length > 1 ? `${selected.length} selected: wallet split ${selected.length} ways` : "";
+}
+function setCoins(list) { selected = COINS.filter(c => list.includes(c)); if (!selected.length) selected = [list[0]]; renderCoins(); }
+$("coins").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return; e.preventDefault();
+  const c = b.dataset.v;
+  if (selected.includes(c)) { if (selected.length > 1) selected = selected.filter(x => x !== c); }
+  else selected = COINS.filter(x => selected.includes(x) || x === c);
+  renderCoins(); settingsChanged();
+});
+$("coinsAll").addEventListener("click", e => { e.preventDefault(); setCoins(COINS); settingsChanged(); });
+$("coinsOne").addEventListener("click", e => { e.preventDefault(); setCoins(["BTC"]); settingsChanged(); });
+fetch("/api/coins").then(r => r.json()).then(list => {
+  COINS = list.map(x => x.coin); list.forEach(x => { COIN_NAMES[x.coin] = x.name; COIN_NOTES[x.coin] = x.note; });
+  renderCoins();
+  renderBotCoins();
+}).catch(() => renderCoins());
+renderCoins();
+const getStrategy = seg("strategy"), getFeed = seg("feed"), getPeriod = seg("period");
+["days", "hours", "minutes", "seconds", "balance", "cost"].forEach(id => $(id).addEventListener("input", settingsChanged));
+
+function settings() {
+  return { coin: selected[0], coins: selected.slice(), strategy: getStrategy(), feed: getFeed(),
+           period: getPeriod(), cost: +$("cost").value || 0,
+           days: +$("days").value || 0, hours: +$("hours").value || 0,
+           minutes: +$("minutes").value || 0, seconds: +$("seconds").value || 0,
+           balance: +$("balance").value || 0, fresh: $("fresh").checked };
+}
+function intervalSeconds(s) { return s.days * 86400 + s.hours * 3600 + s.minutes * 60 + s.seconds; }
+
+let lastStrategy = null;
+function settingsChanged() {
+  wasRunningInfo = false;
+  const strat = getStrategy();
+  openGroup(strat, "moreStrategies", "moreShort");
+  lastStrategy = strat;
+  const s = settings(), secs = intervalSeconds(s);
+  const past = s.feed === "past";
+  $("pastFields").style.display = past ? "" : "none";
+  $("fresh").parentElement.style.display = past ? "none" : "";
+  $("runBtn").textContent = past ? "▶ Run test" : "▶ Run";
+  loadChart(true);
+  $("intervalSummary").textContent = secs >= 10 ? "Every " + fmtDuration(secs) : "Must add up to at least 10 seconds";
+  $("intervalSummary").style.color = secs >= 10 ? "" : "var(--down)";
+  clearTimeout(previewTimer);
+  previewTimer = setTimeout(preview, 450);
+}
+
+async function post(path, body) {
+  const r = await fetch(path, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body || {})});
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || "Request failed");
+  return j;
+}
+
+async function preview() {
+  if (state && state.running) return;
+  const s = settings();
+  if (intervalSeconds(s) < 10) { $("info").innerHTML = ""; return; }
+  const key = JSON.stringify([s.coins, s.strategy, s.feed, intervalSeconds(s)]);
+  lastPreviewKey = key;
+  $("info").textContent = "Checking prices…";
+  try {
+    const p = await post("/api/preview", s);
+    if (key !== lastPreviewKey) return;
+    const lines = [];
+    if (s.feed === "past") {
+      const secs = intervalSeconds(s);
+      const names = {"1W": "the past week", "1M": "the past month", "3M": "the past 3 months", "1Y": "the past year", "2Y": "the past 2 years", "ALL": "all available history"};
+      const coinTxt = s.coins.length > 1 ? `${coinList(s.coins)} (wallet split ${s.coins.length} ways)` : s.coin;
+      lines.push(`Tests these settings on real ${coinTxt} prices over <b>${names[s.period]}</b>, charging <b>${s.cost}%</b> per buy + sell.`);
+      if (secs % 3600) lines.push(`Minute-level tests use the 1-minute history from Jan 2025 and take a few seconds per coin.`);
+      if (shortTermNote(s.strategy, secs)) lines.push(shortTermNote(s.strategy, secs));
+      $("info").innerHTML = lines.join("<br>");
+      return;
+    }
+    if (p.error) lines.push(`<span class="bad">Can't get ${s.feed} prices: ${esc(p.error)}</span>`);
+    else if (p.spread_pct != null) {
+      const cls = p.spread_pct > 0.01 ? "bad" : p.spread_pct > 0.004 ? "warn" : "ok";
+      lines.push(`Buying then selling ${s.coins.length > 1 ? "these coins" : s.coin} right now costs ${s.coins.length > 1 ? "about " : ""}<b class="${cls}">${(p.spread_pct * 100).toFixed(2)}%</b>` +
+                 (s.feed === "replay" ? " (demo)" : "") + ". Each trade has to gain more than that to make money.");
+    }
+    if (s.coins.length > 1) lines.push(`The starting wallet is split equally between ${coinList(s.coins)}, one wallet each.`);
+    if (shortTermNote(s.strategy, intervalSeconds(s))) lines.push(shortTermNote(s.strategy, intervalSeconds(s)));
+    const notes = s.coins.filter(c => COIN_NOTES[c]).map(c => `${c}: ${COIN_NOTES[c]}`);
+    if (notes.length) lines.push(`<span class="muted">${esc(notes.join("; "))}</span>`);
+    if (p.wallet_exists && !s.fresh)
+      lines.push(`A saved wallet for these settings exists (now <b>${fmtUsd(p.saved_total)}</b>, started with ${fmtUsd(p.saved_start)}). Run continues it.`);
+    else if (s.feed === "replay")
+      lines.push("Demo plays an endless made-up market at full speed (about 10 simulated years every 4 to 6 minutes per coin) until you press Stop.");
+    $("info").innerHTML = lines.join("<br>");
+  } catch (e) { $("info").innerHTML = `<span class="bad">${esc(e.message)}</span>`; }
+}
+
+$("fresh").addEventListener("change", preview);
+$("runBtn").addEventListener("click", async () => {
+  $("err").textContent = "";
+  const s = settings();
+  if (s.fresh && !confirm("Erase the saved wallet for these settings and start over?")) return;
+  try { wasRunningInfo = false; wasRunning = true; state = await post("/api/start", s); $("fresh").checked = false; render(); loadChart(true); }
+  catch (e) { $("err").textContent = e.message; }
+});
+$("stopBtn").addEventListener("click", async () => {
+  $("stopBtn").disabled = true; $("statusText").textContent = "Stopping…";
+  try { state = await post("/api/stop"); render(); preview(); } catch (e) { $("err").textContent = e.message; }
+});
+
+// ---------------------------------------------------------------- Robinhood setup
+
+// ---------------------------------------------------------------- charts
+function setupCanvas(c) {
+  const dpr = window.devicePixelRatio || 1, w = c.clientWidth, h = +c.getAttribute("height");
+  if (c.width !== w * dpr || c.height !== h * dpr) { c.width = w * dpr; c.height = h * dpr; c.style.height = h + "px"; }
+  const ctx = c.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return [ctx, w, h];
+}
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+
+function drawChart(canvas, tipEl, points, opts = {}) {
+  const [ctx, W, H] = setupCanvas(canvas);
+  ctx.clearRect(0, 0, W, H);
+  const pad = {l: 74, r: 14, t: 12, b: 26};
+  canvas._hit = null;
+  if (!points.length) {
+    ctx.fillStyle = css("--muted"); ctx.font = "13px system-ui"; ctx.textAlign = "center";
+    ctx.fillText(opts.empty || "Waiting for prices…", W / 2, H / 2); return;
+  }
+  const ts = points.map(p => +new Date(p[0])), vs = points.map(p => p[1]);
+  const markers = (opts.markers || []).filter(m => +new Date(m.time) >= ts[0]);
+  const extra = (opts.series || []).filter(x => x.points && x.points.length);
+  const allVals = vs.concat(markers.map(m => m.price), ...extra.map(x => x.points.map(p => p[1])));
+  let lo = Math.min(...allVals), hi = Math.max(...allVals);
+  if (opts.baseline != null) { lo = Math.min(lo, opts.baseline); hi = Math.max(hi, opts.baseline); }
+  if (hi === lo) { hi += hi * 0.01 || 1; lo -= lo * 0.01 || 1; }
+  const span = hi - lo; lo -= span * 0.08; hi += span * 0.08;
+  const t0 = ts[0], t1 = Math.max(ts[ts.length - 1], t0 + 1);
+  const X = t => pad.l + (t - t0) / (t1 - t0) * (W - pad.l - pad.r);
+  const Y = v => pad.t + (1 - (v - lo) / (hi - lo)) * (H - pad.t - pad.b);
+
+  // grid + labels
+  ctx.strokeStyle = css("--line"); ctx.fillStyle = css("--muted"); ctx.lineWidth = 1;
+  ctx.font = "11.5px system-ui"; ctx.textAlign = "right"; ctx.textBaseline = "middle";
+  for (let i = 0; i <= 4; i++) {
+    const v = lo + (hi - lo) * i / 4, y = Y(v);
+    ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(W - pad.r, y); ctx.stroke();
+    ctx.fillText(opts.money ? fmtUsd(v).replace(/\.\d+$/, "") : fmtPrice(v), pad.l - 8, y);
+  }
+  ctx.textBaseline = "top";
+  for (let i = 0; i <= 4; i++) {
+    const t = t0 + (t1 - t0) * i / 4;
+    ctx.textAlign = i === 0 ? "left" : i === 4 ? "right" : "center";
+    ctx.fillText(fmtAxis(t, t1 - t0), X(t), H - pad.b + 8);
+  }
+  if (opts.baseline != null) {
+    ctx.setLineDash([4, 4]); ctx.strokeStyle = css("--muted");
+    ctx.beginPath(); ctx.moveTo(pad.l, Y(opts.baseline)); ctx.lineTo(W - pad.r, Y(opts.baseline)); ctx.stroke(); ctx.setLineDash([]);
+  }
+  // extra lines (e.g. live buy / sell prices)
+  for (const x of extra) {
+    ctx.strokeStyle = x.color; ctx.lineWidth = x.width || 1.2; ctx.globalAlpha = x.alpha || 0.9;
+    ctx.beginPath(); x.points.forEach((p, i) => { const px = X(+new Date(p[0])), py = Y(p[1]); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); });
+    ctx.stroke(); ctx.globalAlpha = 1;
+  }
+  // line
+  ctx.strokeStyle = opts.color || css("--accent"); ctx.lineWidth = 1.8; ctx.lineJoin = "round";
+  ctx.beginPath(); points.forEach((p, i) => { const x = X(ts[i]), y = Y(vs[i]); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); ctx.stroke();
+  // markers
+  const hits = [];
+  for (const m of markers) {
+    const x = X(+new Date(m.time)), y = Y(m.price), buy = m.side === "buy";
+    ctx.fillStyle = buy ? css("--up") : css("--down");
+    ctx.beginPath();
+    if (buy) { ctx.moveTo(x, y + 2); ctx.lineTo(x - 6, y + 12); ctx.lineTo(x + 6, y + 12); }
+    else { ctx.moveTo(x, y - 2); ctx.lineTo(x - 6, y - 12); ctx.lineTo(x + 6, y - 12); }
+    ctx.fill();
+    hits.push({x, y: buy ? y + 7 : y - 7, m});
+  }
+  canvas._hit = {X, Y, ts, vs, hits, pad, W, opts};
+  attachHover(canvas, tipEl);
+}
+
+function attachHover(canvas, tip) {
+  if (canvas._hover) return;
+  canvas._hover = true;
+  canvas.addEventListener("mouseleave", () => tip.style.display = "none");
+  canvas.addEventListener("mousemove", e => {
+    const h = canvas._hit; if (!h) return;
+    const r = canvas.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+    const near = h.hits.find(p => Math.abs(p.x - mx) < 9 && Math.abs(p.y - my) < 11);
+    if (near) {
+      const m = near.m;
+      tip.innerHTML = `<b>${m.side.toUpperCase()}</b> ${fmtQty(m.qty)} @ ${fmtPrice(m.price)}<br>${fmtTime(m.time)} · ${REASONS[m.reason] || m.reason}`;
+      tip.style.left = near.x + "px"; tip.style.top = near.y + "px"; tip.style.display = "block"; return;
+    }
+    if (mx < h.pad.l || mx > h.W) { tip.style.display = "none"; return; }
+    let best = 0, bd = Infinity;
+    h.ts.forEach((t, i) => { const d = Math.abs(h.X(t) - mx); if (d < bd) { bd = d; best = i; } });
+    let extraTip = "";
+    if (h.opts.bidask) {
+      const b = h.opts.bidask.bid[best], a = h.opts.bidask.ask[best];
+      if (a && b) extraTip = `<br>buy ${fmtPrice(a[1])} · sell ${fmtPrice(b[1])}`;
+    }
+    tip.innerHTML = `${h.opts.money ? fmtUsd(h.vs[best]) : fmtPrice(h.vs[best])}${extraTip}<br>${fmtTime(new Date(h.ts[best]).toISOString())}`;
+    tip.style.left = h.X(h.ts[best]) + "px"; tip.style.top = h.Y(h.vs[best]) + "px"; tip.style.display = "block";
+  });
+}
+
+// ---------------------------------------------------------------- render
+function render() {
+  renderTabs();
+  if (view === "test") return renderTest();
+  if (view !== "settings") return renderBot();
+}
+
+function setHeader(statusTxt, cls, pill, real) {
+  $("statusText").textContent = statusTxt;
+  $("dot").className = "dot" + (cls ? " " + cls : "");
+  $("moneyPill").textContent = pill;
+  $("moneyPill").className = "pill" + (real ? " real" : "");
+}
+
+function renderTest() {
+  if (!state) return;
+  const b = state.bot, running = state.running;
+  $("form").disabled = running;
+  $("runBtn").disabled = running;
+  $("stopBtn").disabled = !running;
+  const isPast = b && b.feed === "past";
+  setHeader(state.error ? "Error" : b ? ((running || isPast) ? b.status : "Stopped") : "Idle",
+            running ? "on" : state.error ? "err" : "", "Simulated money · no real orders", false);
+  $("err").textContent = state.error || "";
+  if (!b) clearDash("Wallet value is recorded at each decision");
+  if (wasRunning && !running) {
+    if (isPast) { range = "ALL"; $("ranges").querySelectorAll("button").forEach(x => x.classList.toggle("sel", x.dataset.v === "ALL")); }
+    else preview();
+    loadChart(true);
+  }
+  wasRunning = running;
+  if (running) $("info").innerHTML = isPast ? "Testing on past prices…" : "Running. Settings are locked while the bot runs; press <b>Stop</b> to change them. Your wallet is saved automatically.";
+  else if (isPast && b.past && b.past.trades != null && !wasRunningInfo) {
+    const w = b.wallet, beat = w.pnl_pct > w.buy_hold_pct;
+    $("info").innerHTML = `<b>Result (${esc(b.past.label)}):</b> ${fmtPct(w.pnl_pct)} vs ${fmtPct(w.buy_hold_pct)} for just holding ` +
+      `<b class="${beat ? "ok" : "bad"}">${beat ? "· beat holding" : "· holding did better"}</b><br>` +
+      `${b.past.trades} trades, ${b.past.wins} winners. Worst drop from a peak: ${(b.past.max_drawdown * 100).toFixed(1)}%. ` +
+      `Change a setting and press Run test again to compare.`;
+    wasRunningInfo = true;
+  }
+  if (!b) return;
+
+  if (running) {
+    setCoins(b.per_coin ? b.per_coin.map(r => r.coin) : [b.coin]); setSeg("strategy", b.strategy); setSeg("feed", b.feed); lastStrategy = b.strategy;
+    let sec = b.interval_seconds;
+    for (const [id, size] of [["days", 86400], ["hours", 3600], ["minutes", 60], ["seconds", 1]]) {
+      $(id).value = Math.floor(sec / size); sec %= size;
+    }
+    if (b.wallet.start && !b.per_coin) $("balance").value = b.wallet.start;
+    $("intervalSummary").textContent = "Every " + fmtDuration(b.interval_seconds);
+  }
+  renderDash(b, running, isPast);
+}
+
+function clearDash(emptyMsg) {
+  for (const id of ["wTotal", "wCash"]) $(id).textContent = "$—";
+  for (const id of ["wPnl", "wCoin", "wCoinVal", "wHold", "wCoins", "wCoinsSub", "sPrice", "sAsk", "sBid", "sSpread", "sNext", "sTrades"]) $(id).textContent = "—";
+  $("wPnl").className = "s"; $("wHold").className = "v"; $("wCoins").className = "v";
+  $("coinsCard").style.display = "none";
+  $("fills").innerHTML = `<tr><td colspan="7" class="empty">No trades yet</td></tr>`;
+  $("fillsNote").textContent = "no trades yet";
+  $("log").textContent = "";
+  drawChart($("walletChart"), $("tip2"), [], {empty: emptyMsg});
+}
+
+function renderDash(b, running, isPast) {
+  const w = b.wallet;
+  $("wTotal").textContent = fmtUsd(w.total);
+  $("wPnl").textContent = `${w.pnl >= 0 ? "+" : "-"}${fmtUsd(Math.abs(w.pnl))} (${fmtPct(w.pnl_pct)}) from ${fmtUsd(w.start)}`;
+  $("wPnl").className = "s " + (w.pnl > 0 ? "up" : w.pnl < 0 ? "down" : "");
+  $("wCash").textContent = fmtUsd(w.cash);
+  if (b.per_coin) {
+    $("wCoinLabel").textContent = "In coins";
+    $("wCoin").textContent = fmtUsd(w.coin_value);
+    $("wCoinVal").textContent = `${w.holding} of ${b.per_coin.length} coins held now`;
+  } else {
+    $("wCoinLabel").textContent = b.coin + " held";
+    $("wCoin").textContent = fmtQty(w.coin_qty);
+    $("wCoinVal").textContent = "worth " + fmtUsd(w.coin_value);
+  }
+  $("wHold").textContent = fmtPct(w.buy_hold_pct);
+  $("wHoldSub").textContent = (b.per_coin ? `average of the ${b.per_coin.length} coins, ` : "") + (isPast ? "over the same test period" : "since this wallet started");
+  $("wHold").className = "v " + (w.buy_hold_pct > 0 ? "up" : w.buy_hold_pct < 0 ? "down" : "");
+
+  const q = b.quote;
+  $("sPrice").textContent = q ? fmtPrice(q.mid) : "—";
+  $("sAsk").textContent = q ? fmtPrice(q.ask) : "—";
+  $("sBid").textContent = q ? fmtPrice(q.bid) : "—";
+  $("sSpread").textContent = q ? (q.spread_pct * 100).toFixed(2) + "%" : "—";
+  $("sTrades").textContent = b.n_fills;
+  const c = b.coins;
+  if (c) {
+    $("wCoins").textContent = fmtPct(c.gain_pct);
+    $("wCoins").className = "v " + (c.gain_pct > 0 ? "up" : c.gain_pct < 0 ? "down" : "");
+    $("wCoinsSub").textContent = `${fmtQty(+c.wallet_coins.toPrecision(6))} vs ${fmtQty(+c.held_coins.toPrecision(6))} ${b.coin}`;
+    $("wCoinsSub").title = "Your wallet counted in coins (cash counted as what it would buy now) vs the coins your starting money would have bought at the start and held.";
+  } else if (b.per_coin) { $("wCoins").textContent = "per coin"; $("wCoins").className = "v"; $("wCoinsSub").textContent = "see the table below"; }
+  else { $("wCoins").textContent = "—"; $("wCoinsSub").textContent = "—"; }
+  if (running && b.next_decision_at && b.feed !== "replay") {
+    const s = (new Date(b.next_decision_at) - Date.now()) / 1000;
+    $("sNext").textContent = s > 0 ? "in " + shortDuration(s) : "now";
+  } else $("sNext").textContent = isPast ? "every " + b.interval : running ? "every " + b.interval : "—";
+
+  drawChart($("walletChart"), $("tip2"), b.equity, {money: true, baseline: w.start, color: css("--up"),
+            empty: "Wallet value is recorded at each decision"});
+
+  const rows = b.fills.slice().reverse().map(f => { const c = f.coin || b.coin; return `<tr>
+      <td>${fmtTime(f.time)}</td><td>${c}</td><td><span class="tag ${f.side}">${f.side.toUpperCase()}</span></td>
+      <td>${fmtQty(f.qty)} ${c}</td><td>${fmtPrice(f.price)}</td><td>${fmtUsd(f.value)}</td>
+      <td>${REASONS[f.reason] || f.reason}</td></tr>`; }).join("");
+  $("fills").innerHTML = rows || `<tr><td colspan="7" class="empty">No trades yet</td></tr>`;
+  $("fillsNote").textContent = b.n_fills ? `${b.n_fills} buys + sells` + (b.n_fills > b.fills.length ? ` (latest ${b.fills.length} shown)` : "") : "no trades yet";
+
+  // all three coins: a row per coin
+  $("coinsCard").style.display = b.per_coin ? "" : "none";
+  if (b.per_coin) {
+    const beat = b.per_coin.filter(r => r.pnl_pct != null && r.hold_pct != null && r.pnl_pct > r.hold_pct).length;
+    $("coinsNote").textContent = `${b.per_coin.length} coins · beat just holding on ${beat}`;
+  }
+  if (b.per_coin) {
+    const cls = v => v > 0 ? "up" : v < 0 ? "down" : "";
+    $("coinRows").innerHTML = b.per_coin.map(r => `<tr>
+      <td><b>${r.coin}</b></td><td>${fmtUsd(r.total)} <span class="muted">of ${fmtUsd(r.start)}</span></td>
+      <td class="${cls(r.pnl_pct)}">${fmtPct(r.pnl_pct)}</td><td class="${cls(r.hold_pct)}">${fmtPct(r.hold_pct)}</td>
+      <td class="${cls(r.coins_gain)}">${fmtPct(r.coins_gain)}</td><td>${r.trades}</td>
+      <td>${r.status === "Error" ? '<span class="down">error</span>' : r.in_position ? "holding" : "in cash"}</td></tr>`).join("");
+  }
+
+  const logEl = $("log"), atBottom = logEl.scrollTop + logEl.clientHeight >= logEl.scrollHeight - 5;
+  logEl.textContent = b.log.join("\n");
+  if (atBottom) logEl.scrollTop = logEl.scrollHeight;
+}
+
+// ---------------------------------------------------------------- price chart (ranges)
+let range = "1D", chart = null, chartBusy = false, lastChartLoad = 0;
+$("ranges").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  range = b.dataset.v;
+  $("ranges").querySelectorAll("button").forEach(x => x.classList.toggle("sel", x === b));
+  loadChart(true);
+});
+let chartCoin = "BTC", chartTabsKey = "";
+$("chartCoins").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  chartCoin = b.dataset.v;
+  $("chartCoins").querySelectorAll("button").forEach(x => x.classList.toggle("sel", x === b));
+  loadChart(true);
+});
+function chartTarget() {
+  let list, feed, botId = "";
+  if (view !== "test") {
+    const sp = bstate && bstate.spec;
+    list = sp ? sp.coins : ["BTC"]; feed = sp ? sp.exchange : "robinhood"; botId = view;
+  } else {
+    const b = state && state.bot && (state.running || state.bot.feed === "past") ? state.bot : null;
+    list = b ? (b.per_coin ? b.per_coin.map(r => r.coin) : [b.coin]) : selected;
+    feed = b ? b.feed : getFeed();
+  }
+  if (!list.includes(chartCoin)) chartCoin = list[0];
+  const key = list.join(",") + "|" + chartCoin;
+  if (key !== chartTabsKey) {
+    chartTabsKey = key;
+    $("chartCoins").innerHTML = list.map(c => `<button data-v="${c}" class="${c === chartCoin ? "sel" : ""}">${c}</button>`).join("");
+  }
+  $("chartCoins").style.display = list.length > 1 ? "" : "none";
+  return {coin: chartCoin, feed, bot: botId};
+}
+function chartRefreshMs() {
+  const t = chartTarget(), running = view === "test" ? state && state.running : bstate && bstate.running;
+  if (t.feed === "replay") return running ? 1000 : 60000;
+  if (range === "LIVE") return 2000;
+  return running ? 10000 : 30000;
+}
+async function loadChart(force) {
+  if (chartBusy && !force) return;
+  if (!force && Date.now() - lastChartLoad < chartRefreshMs()) return;
+  if (view === "settings") return;
+  const t = chartTarget(), r = range, v = view;
+  chartBusy = true; lastChartLoad = Date.now();
+  try {
+    const res = await fetch(`/api/chart?coin=${t.coin}&feed=${t.feed}&range=${r}&bot=${t.bot}`);
+    const c = await res.json();
+    if (r !== range || v !== view || t.coin !== chartTarget().coin) return;
+    chart = c; drawPrice();
+  } catch { /* server busy; try again next tick */ }
+  finally { chartBusy = false; }
+}
+function drawPrice() {
+  const c = chart; if (!c) return;
+  const pts = c.points || [];
+  $("chartTitle").textContent = `${c.coin} price` + (c.range === "LIVE" ? " · live" : "");
+  const last = pts.length ? pts[pts.length - 1][1] : null;
+  $("cPrice").textContent = last != null ? fmtPrice(last) : "—";
+  if (c.change_pct != null) {
+    const up = c.change >= 0;
+    const amt = last >= 1 ? fmtUsd(Math.abs(c.change)) : fmtPrice(Math.abs(c.change));
+    $("cChange").innerHTML = `<span class="${up ? "up" : "down"}">${up ? "+" : "-"}${amt} (${fmtPct(c.change_pct)})</span> <span class="muted">${c.label}</span>`;
+  } else $("cChange").innerHTML = "&nbsp;";
+  const live = c.range === "LIVE";
+  const color = c.change_pct == null ? css("--accent") : c.change_pct >= 0 ? css("--up") : css("--down");
+  $("legend").innerHTML = (live ? `<span><i class="ln" style="border-color:${css("--up")}"></i>buy price</span><span><i class="ln" style="border-color:${css("--down")}"></i>sell price</span>` : "") +
+    `<span><i class="tri-up"></i>buy</span><span><i class="tri-dn"></i>sell</span>`;
+  drawChart($("priceChart"), $("tip1"), pts, {
+    markers: c.fills, color: live ? css("--accent") : color, empty: " ",
+    series: live ? [{points: c.ask, color: css("--up"), width: 1.1, alpha: .75}, {points: c.bid, color: css("--down"), width: 1.1, alpha: .75}] : [],
+    bidask: live ? {bid: c.bid, ask: c.ask} : null,
+  });
+  $("cNote").textContent = c.note || (pts.length ? "" : "Loading…");
+  $("cSrc").textContent = c.source ? "Source: " + c.source : "";
+}
+
+// ---------------------------------------------------------------- tabs / views
+let view = "test", tabs = [], tabsKey = "", bstate = null, botDirty = false, botSel = ["BTC"], botLoadedFor = null, sys = null;
+let botFormKey = "", amountAuto = false;   // amountAuto: the amount was filled in from the account, not typed
+
+function viewFromHash() {
+  const m = location.hash.match(/^#bot=([\w-]+)/);
+  return m ? m[1] : location.hash === "#settings" ? "settings" : "test";
+}
+function setView(v) {
+  if (v === view) return;
+  view = v;
+  history.replaceState(null, "", v === "test" ? location.pathname : v === "settings" ? "#settings" : "#bot=" + v);
+  bstate = null; botDirty = false; botLoadedFor = null; chart = null; chartTabsKey = "";
+  $("bErr").textContent = ""; $("err").textContent = "";
+  showView(); tabsKey = ""; renderTabs();
+  if (view === "settings") { loadSystem(); setHeader("Settings", "", "Real orders " + (sys && sys.real_unlocked ? "UNLOCKED" : "locked"), sys && sys.real_unlocked); }
+  else { clearDash(view === "test" ? "Wallet value is recorded at each decision" : "Loading…"); poll(); if (view === "test") settingsChanged(); loadChart(true); }
+}
+function showView() {
+  const isBot = view !== "test" && view !== "settings";
+  $("mainView").style.display = view === "settings" ? "none" : "";
+  $("settingsView").style.display = view === "settings" ? "" : "none";
+  $("testPanel").style.display = view === "test" ? "" : "none";
+  $("botPanel").style.display = isBot ? "" : "none";
+  $("acctStrip").style.display = isBot ? "" : "none";
+}
+function renderTabs() {
+  const key = view + "|" + JSON.stringify(tabs.map(t => [t.id, t.name, t.running, t.error, t.real]));
+  if (key === tabsKey) return;
+  tabsKey = key;
+  $("tabs").innerHTML = `<button class="tab ${view === "test" ? "sel" : ""}" data-v="test" title="Try settings on past prices or a demo market">Test</button>` +
+    tabs.map(t => `<button class="tab ${view === t.id ? "sel" : ""}" data-v="${t.id}" title="${t.running ? "running in the background" : "stopped"}">` +
+      `<span class="dot ${t.running ? "on" : t.error ? "err" : ""}"></span>${esc(t.name)}${t.real ? ' <span class="realtag">REAL</span>' : ""}</button>`).join("") +
+    `<button class="tab add" id="addBot" title="New scheduled bot">+</button>` +
+    `<button class="tab right ${view === "settings" ? "sel" : ""}" data-v="settings">⚙ Settings</button>`;
+}
+$("tabs").addEventListener("click", async e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.id === "addBot") {
+    try {
+      const st = await post("/api/bots/new", {});
+      tabs = st.tabs; setView(st.spec.id);
+      setTimeout(() => { $("bName").focus(); $("bName").select(); }, 50);
+    } catch (err) { alert(err.message); }
+    return;
+  }
+  if (view !== "test" && view !== "settings" && botDirty && b.dataset.v !== view &&
+      !confirm("You have unsaved changes to this bot. Leave without saving?")) return;
+  setView(b.dataset.v);
+});
+
+// ---------------------------------------------------------------- scheduled bot panel
+$("bStrategyWrap").innerHTML = $("strategy").outerHTML.replace('id="strategy"', 'id="bStrategy"').replace('id="moreStrategies"', 'id="bMoreStrategies"');
+$("bStrategy").querySelectorAll(".sel").forEach(x => x.classList.remove("sel"));
+const getBStrategy = seg("bStrategy", botChanged), getBExchange = seg("bExchange", () => { botChanged(); loadChart(true); });
+function renderBotCoins() {
+  $("bCoins").innerHTML = COINS.map(c => `<button class="chip${botSel.includes(c) ? " on" : ""}" data-v="${c}" title="${esc(COIN_NAMES[c] || c)}${COIN_NOTES[c] ? " (" + esc(COIN_NOTES[c]) + ")" : ""}">${c}<small>${esc(COIN_NAMES[c] || "")}</small></button>`).join("");
+  $("bCoinsCount").textContent = botSel.length > 1 ? `${botSel.length} selected: wallet split ${botSel.length} ways` : "";
+}
+$("bCoins").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return; e.preventDefault();
+  const c = b.dataset.v;
+  if (botSel.includes(c)) { if (botSel.length > 1) botSel = botSel.filter(x => x !== c); }
+  else botSel = COINS.filter(x => botSel.includes(x) || x === c);
+  renderBotCoins(); botChanged(); chartTabsKey = ""; loadChart(true);
+});
+$("bCoinsAll").addEventListener("click", e => { e.preventDefault(); botSel = COINS.slice(); renderBotCoins(); botChanged(); });
+$("bCoinsOne").addEventListener("click", e => { e.preventDefault(); botSel = ["BTC"]; renderBotCoins(); botChanged(); });
+["b_days", "b_hours", "b_minutes", "b_seconds", "bAmount"].forEach(id => $(id).addEventListener("input", botChanged));
+$("bAmount").addEventListener("input", () => { amountAuto = false; });
+
+function botSettings() {
+  return {coins: botSel.slice(), strategy: getBStrategy() || (bstate && bstate.spec.strategy) || "trend_team",
+          exchange: getBExchange() || "robinhood",
+          days: +$("b_days").value || 0, hours: +$("b_hours").value || 0,
+          minutes: +$("b_minutes").value || 0, seconds: +$("b_seconds").value || 0,
+          amount: +$("bAmount").value || 0};
+}
+function botSecs() { const s = botSettings(); return s.days * 86400 + s.hours * 3600 + s.minutes * 60 + s.seconds; }
+function botChanged() {
+  botDirty = true;
+  const secs = botSecs();
+  $("bIntervalSummary").textContent = secs >= 60 ? "Every " + fmtDuration(secs) : "Must add up to at least 1 minute";
+  $("bIntervalSummary").style.color = secs >= 60 ? "" : "var(--down)";
+  openGroup(getBStrategy(), "bMoreStrategies", "bMoreShort");
+  renderBot();
+}
+function fillBotForm(sp) {
+  if (botLoadedFor !== sp.id) amountAuto = false;
+  if (document.activeElement !== $("bName")) $("bName").value = sp.name;
+  botSel = sp.coins.slice(); renderBotCoins();
+  setSeg("bStrategy", sp.strategy); setSeg("bExchange", sp.exchange);
+  openGroup(sp.strategy, "bMoreStrategies", "bMoreShort");
+  let sec = sp.interval_seconds;
+  for (const [id, size] of [["b_days", 86400], ["b_hours", 3600], ["b_minutes", 60], ["b_seconds", 1]]) { $(id).value = Math.floor(sec / size); sec %= size; }
+  $("bIntervalSummary").textContent = "Every " + fmtDuration(sp.interval_seconds); $("bIntervalSummary").style.color = "";
+  $("bAmount").value = sp.amount || "";
+  $("bReal").checked = sp.real;
+}
+function acctTotalText(a) {
+  if (!a) return "";
+  if ("cash" in a) return `${fmtUsd(a.total)} total (${fmtUsd(a.cash)} cash${a.holdings.length ? " + " + fmtUsd(a.coins_value) + " in coins" : ""})`;
+  return "";
+}
+function ago(sec) { if (sec == null) return ""; sec = Math.round(sec); return sec < 60 ? `${sec}s ago` : `${Math.round(sec / 60)} min ago`; }
+
+function renderAcct(st) {
+  const name = getBExchange() === "coinbase" ? "Coinbase" : "Robinhood";
+  const a = (getBExchange() === st.spec.exchange ? st.account : st.account_sel) || {};
+  let html = `<span class="k">${name} account</span>`;
+  if ((a.exchange || "") !== getBExchange()) html += `<span class="muted">loading your balance…</span>`;
+  else if ("cash" in a) {
+    html += `<span class="big">${fmtUsd(a.total)}</span><span><span class="k">cash</span> <b>${fmtUsd(a.cash)}</b></span>`;
+    const hs = a.holdings.filter(h => h.qty > 0);
+    html += hs.length ? hs.map(h => `<span><span class="k">${esc(h.coin)}</span> <b>${fmtQty(h.qty)}</b>${h.value != null ? ` <span class="muted">${fmtUsd(h.value)}</span>` : ""}</span>`).join("")
+                      : `<span class="muted">no coins held</span>`;
+    if (a.error) html += `<span class="bad" title="${esc(a.error)}">couldn't refresh</span>`;
+    html += `<span class="muted">${a.refreshing ? "updating…" : "updated " + ago(a.age)}</span>`;
+  } else if (a.error) html += `<span class="bad">${esc(a.error)}</span>`;
+  else html += `<span class="muted">loading your balance…</span>`;
+  html += `<button class="linkish" id="acctRefresh">refresh</button>`;
+  $("acctStrip").innerHTML = html;
+}
+$("acctStrip").addEventListener("click", async e => {
+  if (e.target.id !== "acctRefresh") return;
+  e.target.textContent = "updating…";
+  await fetch(`/api/account?exchange=${getBExchange()}&refresh=1`); setTimeout(poll, 3000);
+});
+
+function renderBot() {
+  const st = bstate; if (!st || !st.spec) return;
+  const sp = st.spec, running = st.running, b = st.bot;
+  const key = JSON.stringify(sp);
+  if (botLoadedFor !== sp.id || (!botDirty && key !== botFormKey) || (running && key !== botFormKey)) {
+    fillBotForm(sp); botLoadedFor = sp.id; botFormKey = key; if (running) botDirty = false;
+  }
+  const exName = getBExchange() === "coinbase" ? "Coinbase" : "Robinhood";
+  const a = (getBExchange() === sp.exchange ? st.account : st.account_sel) || {};
+  // new bot: start from the real account balance (real orders can only use the cash)
+  if (botLoadedFor === sp.id && !st.has_wallet && "cash" in a && a.exchange === getBExchange() &&
+      ((!sp.amount && !$("bAmount").value) || amountAuto)) {
+    const want = String(Math.floor($("bReal").checked ? a.cash : a.total));
+    if ($("bAmount").value !== want) { $("bAmount").value = want; botDirty = true; }
+    amountAuto = true;
+  }
+  $("bForm").disabled = running;
+  $("bStart").disabled = running; $("bStop").disabled = !running;
+  $("bSave").style.display = botDirty && !running ? "" : "none";
+  $("bReset").style.display = st.has_wallet && !running ? "" : "none";
+  const status = st.error ? "Error" : running ? (b ? b.status : "Starting") : st.has_wallet ? "Stopped" : "Not started yet";
+  setHeader(status, running ? "on" : st.error ? "err" : "",
+            sp.real ? `REAL MONEY · ${exName}` : `Simulated money · prices and balance from ${exName}`, sp.real);
+  $("bErr").textContent = st.error || "";
+  $("bBanner").innerHTML = sp.real
+    ? `<div class="banner real"><b>Real orders are ON.</b> This bot buys and sells with real money on ${exName}, up to ${fmtUsd(sp.amount)}.${st.real_unlocked ? "" : " <b>But real orders are locked in config.toml, so it can't start.</b>"}</div>` : "";
+
+  // connection + account lines
+  const sameEx = a.exchange === getBExchange();
+  const notConnected = a.error && /isn't connected/.test(a.error);
+  $("bConn").innerHTML = !sameEx ? `<span class="muted">checking…</span>` :
+    notConnected ? `<span class="bad">not connected:</span> <a href="#settings">set it up in Settings</a>` :
+    a.error && !("cash" in a) ? `<span class="bad">${esc(a.error)}</span>` :
+    "cash" in a ? `<span class="ok">● connected</span>` : `<span class="muted">checking…</span>`;
+  $("bAcctLine").innerHTML = sameEx && "cash" in a
+    ? `Your ${exName} account: ${acctTotalText(a)} · <button class="linkish" style="margin:0" id="bUseAcct">use ${sp.real || $("bReal").checked ? "the cash" : "all of it"}</button>`
+    : "";
+  if (st.has_wallet) $("bAmountNote").textContent = "set when the wallet started";
+  else $("bAmountNote").textContent = "split between its coins";
+  $("bRealNote").innerHTML = st.real_unlocked
+    ? `<br>Off: trades simulated money. On: real buys and sells on ${exName}, each buy at most ${fmtUsd(st.max_order_usd)}. Needs a key with order permission.`
+    : `<br>Locked in config.toml (allow_real_orders = false). This bot trades simulated money.`;
+  $("bReal").disabled = running || (!st.real_unlocked && !sp.real);
+
+  // info box
+  const s = botSettings(), n = s.coins.length, lines = [];
+  if (running) {
+    lines.push(`Running in the background: it keeps trading while this page is closed${sys && sys.autostart && sys.autostart.supported ? (sys.autostart.setting ? " and starts again when you sign in to Windows" : "") : ""}. Settings are locked; press <b>Stop</b> to change them.`);
+    if (b && b.next_decision_at) { const sec = (new Date(b.next_decision_at) - Date.now()) / 1000; lines.push(`Next decision ${sec > 0 ? "in " + shortDuration(sec) : "now"}.`); }
+    if (b && b.order_error) lines.push(`<span class="bad">Last real order failed: ${esc(b.order_error)}</span>`);
+  } else if (st.has_wallet) {
+    lines.push(`Stopped. The wallet is saved; <b>Start</b> continues it.`);
+  } else {
+    lines.push(`Starts with <b>${fmtUsd(s.amount)}</b> of ${sp.real ? "<b class='bad'>real</b>" : "simulated"} money` +
+      (n > 1 ? `, split between ${coinList(s.coins)} (${fmtUsd(s.amount / n)} each)` : ` in ${s.coins[0]}`) +
+      `, deciding every ${fmtDuration(botSecs())}.`);
+    if (!sp.real) lines.push(`<span class="muted">Prices are live from ${exName}; buys and sells are simulated at those prices.</span>`);
+  }
+  const notes = s.coins.filter(c => COIN_NOTES[c]).map(c => `${c}: ${COIN_NOTES[c]}`);
+  if (notes.length) lines.push(`<span class="muted">${esc(notes.join("; "))}</span>`);
+  if (shortTermNote(s.strategy, botSecs())) lines.push(shortTermNote(s.strategy, botSecs()));
+  $("bInfo").innerHTML = lines.join("<br>");
+
+  renderAcct(st);
+  if (b) renderDash(b, running, false);
+  else clearDash(st.has_wallet ? "Loading…" : "Press Start: the wallet value is recorded at each decision");
+}
+$("botPanel").addEventListener("click", e => {
+  if (e.target.id !== "bUseAcct" || !bstate) return;
+  e.preventDefault();
+  const a = bstate.account; if (!a || !("cash" in a)) return;
+  $("bAmount").value = Math.floor($("bReal").checked ? a.cash : a.total); amountAuto = false; botChanged();
+});
+
+async function botPost(action, body) {
+  const st = await post(`/api/bots/${view}/${action}`, body || {});
+  if (st.tabs) tabs = st.tabs;
+  if (st.spec) { bstate = st; }
+  return st;
+}
+async function saveBot(extra) {
+  const body = {...botSettings(), ...(extra || {})};
+  try { await botPost("save", body); }
+  catch (e) {
+    if (!e.message.startsWith("FRESH_NEEDED:")) throw e;
+    if (!confirm(e.message.replace("FRESH_NEEDED: ", "") + "\n\nErase this bot's wallet and use the new settings?")) return false;
+    await botPost("save", {...body, fresh: true});
+  }
+  botDirty = false; botLoadedFor = null; render(); return true;
+}
+$("bName").addEventListener("change", async () => {
+  try { await botPost("save", {name: $("bName").value}); render(); } catch (e) { $("bErr").textContent = e.message; }
+});
+$("bName").addEventListener("keydown", e => { if (e.key === "Enter") $("bName").blur(); });
+$("bSave").addEventListener("click", async () => { $("bErr").textContent = ""; try { await saveBot(); } catch (e) { $("bErr").textContent = e.message; } });
+$("bStart").addEventListener("click", async () => {
+  $("bErr").textContent = "";
+  try {
+    if (botDirty && !(await saveBot())) return;
+    const sp = bstate.spec;
+    if (sp.real && !confirm(`Start "${sp.name}" with REAL orders on ${sp.exchange}? It will buy and sell with up to ${fmtUsd(sp.amount)} of your money.`)) return;
+    $("bStart").disabled = true; $("bInfo").textContent = "Starting…";
+    await botPost("start"); render(); loadChart(true);
+  } catch (e) { $("bErr").textContent = e.message; render(); }
+});
+$("bStop").addEventListener("click", async () => {
+  $("bStop").disabled = true; $("statusText").textContent = "Stopping…";
+  try { await botPost("stop"); render(); } catch (e) { $("bErr").textContent = e.message; }
+});
+$("bReset").addEventListener("click", async () => {
+  if (!confirm("Erase this bot's wallet, trades and log, and start over next time you press Start?")) return;
+  try { await botPost("reset"); botDirty = false; botLoadedFor = null; render(); loadChart(true); } catch (e) { $("bErr").textContent = e.message; }
+});
+$("bDelete").addEventListener("click", async () => {
+  const name = bstate ? bstate.spec.name : "this bot";
+  if (!confirm(`Delete "${name}"? Its settings, wallet and history are removed.`)) return;
+  try {
+    let r;
+    try { r = await post(`/api/bots/${view}/delete`, {}); }
+    catch (e) {
+      if (!e.message.startsWith("HOLDING:")) throw e;
+      if (!confirm(e.message.replace("HOLDING: ", "") + "\n\nDelete it anyway?")) return;
+      r = await post(`/api/bots/${view}/delete`, {confirm: true});
+    }
+    tabs = r.tabs; botDirty = false; setView(tabs.length ? tabs[tabs.length - 1].id : "test");
+  } catch (e) { $("bErr").textContent = e.message; }
+});
+$("bReal").addEventListener("change", async () => {
+  const on = $("bReal").checked, sp = bstate.spec;
+  $("bErr").textContent = "";
+  const acct = (getBExchange() === sp.exchange ? bstate.account : bstate.account_sel) || {};
+  if (amountAuto && !bstate.has_wallet && "cash" in acct)   // real orders can only spend the cash
+    $("bAmount").value = String(Math.floor(on ? acct.cash : acct.total));
+  if (on) {
+    const c = prompt(`Real orders: "${sp.name}" will buy and sell with REAL money on ${getBExchange()}, using up to ${fmtUsd(+$("bAmount").value || 0)}.\n\nYour API key needs order permission. Type REAL to confirm.`);
+    if (!c) { $("bReal").checked = false; return; }
+    try { if (!(await saveBot({real: true, confirm: c}))) $("bReal").checked = false; }
+    catch (e) { $("bReal").checked = false; $("bErr").textContent = e.message; }
+  } else {
+    try { if (!(await saveBot({real: false}))) $("bReal").checked = true; }
+    catch (e) { $("bReal").checked = true; $("bErr").textContent = e.message; }
+  }
+});
+
+// ---------------------------------------------------------------- settings page
+function acctTable(a) {
+  if (!a || !("cash" in a)) return "";
+  const rows = a.holdings.map(h => `<tr><td>${esc(h.coin)}</td><td>${fmtQty(h.qty)}</td><td>${h.value != null ? fmtUsd(h.value) : "—"}</td></tr>`).join("");
+  return `<div style="margin-top:6px">Account total <b>${fmtUsd(a.total)}</b> · cash <b>${fmtUsd(a.cash)}</b>` +
+    (a.can_trade != null ? ` · key ${a.can_trade ? '<b class="warn">can place orders</b>' : "is view-only"}` : "") + `</div>` +
+    (rows ? `<table><thead><tr><th>Coin</th><th>Amount</th><th>Worth</th></tr></thead><tbody>${rows}</tbody></table>` : `<div class="muted">No coins held.</div>`);
+}
+function showResult(id, html) { const el = $(id); el.innerHTML = html; el.className = "result show"; }
+async function loadSystem() {
+  try {
+    sys = await (await fetch("/api/system")).json();
+    const rh = sys.robinhood, cb = sys.coinbase;
+    $("rhDot").className = "dot" + (rh.has_api_key ? " on" : "");
+    $("rhState").innerHTML = rh.has_api_key ? `Connected · API key ${esc(rh.api_key_masked)}` : rh.has_key_pair ? "Key pair made; it still needs the API key from Robinhood (last step)." : "Not set up yet.";
+    $("rhStep1").style.display = rh.has_key_pair ? "none" : "";
+    $("rhStep2").style.display = rh.has_key_pair ? "" : "none";
+    $("rhPub").value = rh.public_key || "";
+    $("rhApi").disabled = $("rhSave").disabled = !rh.has_key_pair;
+    $("rhApiNow").textContent = rh.has_api_key ? "Saved: " + rh.api_key_masked + " (paste a new one to replace it)" : "";
+    $("rhTest").disabled = !rh.has_api_key;
+    $("rhDanger").style.display = rh.has_key_pair ? "" : "none";
+    $("cbDot").className = "dot" + (cb.connected ? " on" : "");
+    $("cbState").textContent = cb.connected ? `Connected · key ${cb.key_name}` : "Not set up yet.";
+    $("cbTest").disabled = !cb.connected;
+    $("verNote").textContent = sys.version ? "Version " + sys.version : "";
+    const au = sys.autostart;
+    $("autoStart").checked = au.setting; $("autoStart").disabled = !au.supported;
+    $("autoNote").innerHTML = !au.supported ? "<br>Only available on Windows." :
+      `<br>When you sign in, the dashboard starts with no window and every bot that was running carries on. ` +
+      (au.registered ? `<span class="ok">On.</span>` : au.setting ? `It turns on once you've made a scheduled bot.` : `Off.`);
+    $("shutBtn").disabled = !sys.background;
+    $("shutNote").textContent = sys.background ? "Bots stop and their wallets are saved. start.bat starts everything again." :
+      "This dashboard was started from a console window (run.py web); close that window to shut it down.";
+    $("lockDot").className = "dot" + (sys.real_unlocked ? " err" : " on");
+    $("lockState").innerHTML = sys.real_unlocked ? `<b class="bad">Unlocked.</b> Bots with their Real orders switch on can trade real money (each buy at most ${fmtUsd(sys.max_order_usd)}).`
+                                                 : `<b class="ok">Locked.</b> No bot can place a real order.`;
+    if (view === "settings") setHeader("Settings", "", "Real orders " + (sys.real_unlocked ? "UNLOCKED" : "locked"), sys.real_unlocked);
+  } catch { /* server busy */ }
+}
+async function rhTestNow() {
+  showResult("rhResult", "Testing…");
+  try {
+    const t = await post("/api/rh/test", {coins: ["BTC"]});
+    if (!t.ok) return showResult("rhResult", `<span class="bad">Couldn't connect:</span> ${esc(t.error)}`);
+    const q = t.quotes[0], acc = t.account || {};
+    showResult("rhResult", `<span class="ok">✓ Prices work.</span> BTC: buy ${fmtPrice(q.ask)} · sell ${fmtPrice(q.bid)}<br>` +
+      (acc.ok ? `<span class="ok">✓ Account readable.</span>${acctTable(acc.account)}` :
+       `<span class="warn">Prices work, but the account can't be read:</span> ${esc(acc.error || "")}<br><span class="muted">Scheduled bots need the key's read permissions for accounts and holdings. Edit the key on Robinhood (or make a new one) with those turned on.</span>`));
+  } catch (e) { showResult("rhResult", `<span class="bad">${esc(e.message)}</span>`); }
+}
+$("rhTest").addEventListener("click", rhTestNow);
+$("rhGen").addEventListener("click", async () => {
+  try { await post("/api/rh/generate", {}); await loadSystem(); showResult("rhResult", "Key pair created. Copy the public key (step 2)."); }
+  catch (e) { showResult("rhResult", `<span class="bad">${esc(e.message)}</span>`); }
+});
+$("rhCopy").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText($("rhPub").value); } catch { $("rhPub").select(); document.execCommand("copy"); }
+  $("rhCopy").textContent = "Copied"; setTimeout(() => $("rhCopy").textContent = "Copy", 1500);
+});
+$("rhSave").addEventListener("click", async () => {
+  try {
+    const r = await post("/api/rh/save", {api_key: $("rhApi").value});
+    $("rhApi").value = ""; await loadSystem(); await rhTestNow();
+    if (r.warning) $("rhResult").innerHTML = `<span class="warn">${esc(r.warning)}</span><br>` + $("rhResult").innerHTML;
+  } catch (e) { showResult("rhResult", `<span class="bad">${esc(e.message)}</span>`); }
+});
+$("rhApi").addEventListener("keydown", e => { if (e.key === "Enter") $("rhSave").click(); });
+$("rhReplace").addEventListener("click", async () => {
+  try {
+    await post("/api/rh/generate", {replace: true, confirm: $("rhReplaceTxt").value});
+    $("rhReplaceTxt").value = ""; $("rhDanger").open = false; await loadSystem();
+    showResult("rhResult", "New key pair created. Add the new public key on Robinhood and paste the new API key (steps 2 to 4).");
+  } catch (e) { showResult("rhResult", `<span class="bad">${esc(e.message)}</span>`); }
+});
+async function cbTestNow() {
+  showResult("cbResult", "Testing…");
+  try {
+    const t = await post("/api/cb/test", {});
+    showResult("cbResult", t.ok ? `<span class="ok">✓ Connected.</span>${acctTable(t.account)}` : `<span class="bad">Couldn't connect:</span> ${esc(t.error)}`);
+  } catch (e) { showResult("cbResult", `<span class="bad">${esc(e.message)}</span>`); }
+}
+$("cbTest").addEventListener("click", cbTestNow);
+$("cbSave").addEventListener("click", async () => {
+  try { await post("/api/cb/save", {text: $("cbText").value}); $("cbText").value = ""; await loadSystem(); await cbTestNow(); }
+  catch (e) { showResult("cbResult", `<span class="bad">${esc(e.message)}</span>`); }
+});
+$("autoStart").addEventListener("change", async () => {
+  try { await post("/api/autostart", {on: $("autoStart").checked}); } catch (e) { alert(e.message); }
+  loadSystem();
+});
+$("shutBtn").addEventListener("click", async () => {
+  if (!confirm("Shut down the dashboard and stop every bot? Wallets are saved. Run start.bat to start again.")) return;
+  try { await post("/api/shutdown", {}); $("shutNote").textContent = "Shutting down… You can close this page."; }
+  catch (e) { alert(e.message); }
+});
+
+// ---------------------------------------------------------------- polling
+async function poll() {
+  const v = view;
+  try {
+    if (v === "settings") {
+      const t = await (await fetch("/api/state")).json(); tabs = t.tabs || []; renderTabs();
+      if (Date.now() - (poll._sys || 0) > 5000) { poll._sys = Date.now(); loadSystem(); }
+      return;
+    }
+    if (v === "test") {
+      const t = await (await fetch("/api/state")).json();
+      if (v !== view) return;
+      state = t; tabs = t.tabs || [];
+    } else {
+      const r = await fetch(`/api/bots/${v}`), t = await r.json();
+      if (v !== view) return;
+      tabs = t.tabs || [];
+      if (r.status === 404) { setView("test"); return; }
+      if (t.spec && getBExchange() !== t.spec.exchange && botLoadedFor === t.spec.id)
+        t.account_sel = await (await fetch(`/api/account?exchange=${getBExchange()}`)).json();
+      if (v !== view) return;
+      bstate = t;
+    }
+    render(); loadChart(false);
+  } catch { $("statusText").textContent = "Dashboard server not running"; $("dot").className = "dot err"; }
+}
+window.addEventListener("resize", () => { render(); drawPrice(); });
+window.addEventListener("hashchange", () => setView(viewFromHash()));
+fetch("/api/system").then(r => r.json()).then(d => { sys = d; }).catch(() => {});
+view = viewFromHash(); showView(); renderTabs();
+if (view === "settings") loadSystem();
+poll().then(() => { if (view === "test" && (!state || !state.running)) settingsChanged(); });
+setInterval(poll, 1000);
+</script>
+</body>
+</html>

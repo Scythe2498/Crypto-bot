@@ -1,0 +1,7 @@
+numpy>=1.26
+pandas>=2.1
+matplotlib>=3.8   # charts (optional; reports still work without it)
+pytest>=8         # tests
+pyarrow>=14        # reads the bundled 1-minute price history
+cryptography>=42  # signs Robinhood API requests (paper trading)
+# ccxt>=4         # only needed for `python run.py download` (real price history)

@@ -1,0 +1,117 @@
+# Settings for the simulation. Edit freely; everything here is simulated money.
+
+[account]
+starting_balance = 1000.0      # simulated cash to start with
+base_currency = "BTC"
+quote_currency = "USDT"
+
+[costs]
+fee_rate = 0.001               # 0.1% per trade (typical spot taker fee; check your exchange)
+slippage_bps = 5               # fills 0.05% worse than the quoted price
+min_order_value = 10.0         # smallest order the exchange accepts, in USDT
+
+[risk]
+# Tested on real BTC/ETH/DOGE history (see STRATEGY_RESULTS.md): with Robinhood's ~1.9% cost per
+# round trip, tight stop-losses and daily limits did more harm than good. Each early exit costs
+# the spread, and the bot then buys back higher. The trend strategies' own sell rule acts as
+# the safety exit. Turn these back on if you prefer a hard limit.
+max_position_pct = 0.95        # at most 95% of the account in the coin
+stop_loss_pct = 0.0            # sell if a position falls this far below entry (0 = off)
+take_profit_pct = 0.0          # sell if a position rises this much (0 = off)
+daily_loss_limit_pct = 0.0     # if the account drops this much in a day, sell and pause until tomorrow (0 = off)
+max_drawdown_pct = 0.0         # if the account drops this much from its peak, sell and stop for good (0 = off)
+cooldown_bars = 1              # after a stop-loss, wait this many bars before buying again
+
+[data]
+source = "synthetic"           # "synthetic" or "csv"
+csv_path = ""                  # e.g. "data/BTC_USDT_1h.csv" after running `python run.py download`
+timeframe = "1h"
+bars = 8760                    # simulated length: 8760 hourly bars = 1 year
+start_price = 60000.0
+seed = 42                      # change for a different simulated market (-1 = random each time)
+
+[strategy]
+name = "trend_team"            # used by `python run.py backtest` when -s isn't given
+
+# Parameters for command-line backtests, in BARS of [data] timeframe (these are for 1h bars).
+# The dashboard uses the day-based recommended settings in tradebot/presets.py instead.
+[strategies.trend_team]        # for 1h bars (the dashboard sets these from days automatically)
+ma = 1200
+band = 0.02
+fast = 80
+slow = 1200
+entry = 792
+exit = 408
+vote = "any"
+
+[strategies.combined]          # for 1h bars; the dashboard uses 1-minute decisions
+ma = 1200
+band = 0.02
+core = 0.74
+lookback = 1
+drop_up = 0.04
+drop_down = 0.04
+target = 0.02
+stop = 0.006
+short_term = "auto"
+max_cost = 0.006
+
+[strategies.trend_filter]
+ma = 1200                      # 50 days of hourly bars
+band = 0.02
+use_ema = false
+
+[strategies.ma_crossover]
+fast = 80                      # ~3.3 days
+slow = 1200                    # 50 days
+use_ema = false
+
+[strategies.rsi_reversion]     # tuned on daily bars; on hourly data it rarely triggers
+period = 14
+oversold = 25
+overbought = 70
+trend_filter = 0
+
+[strategies.breakout]
+entry = 792                    # buy on a new 33-day high
+exit = 408                     # sell on a new 17-day low
+
+[strategies.swing]             # experimental: lost money in testing
+drop = 0.12
+target = 0.20
+lookback = 96
+trend = 792
+
+[montecarlo]
+runs = 200
+method = "synthetic"           # "synthetic" or "bootstrap" (reshuffles chunks of data.csv_path)
+block_bars = 48
+strategies = ["buy_and_hold", "trend_filter", "ma_crossover", "breakout", "swing"]
+workers = 0                    # 0 = use all CPU cores
+
+[paper]
+# Paper trading from the command line (`python run.py paper`). The dashboard has its own controls.
+# Real live prices, simulated money. No real orders, ever.
+feed = "robinhood"             # "robinhood" (needs API key), "coinbase" (no key), "replay" (offline test)
+symbol = "BTC-USD"
+timeframe = "1h"               # how often to decide, e.g. 30s, 15m, 1h, 1d6h
+poll_seconds = 0               # how often to check the price (0 = automatic, 2-15s)
+starting_balance = 1000.0      # simulated USD
+fee_rate = 0.0                 # Robinhood's cost is built into its bid/ask; use ~0.006 with feed = "coinbase"
+slippage_bps = 0
+strategy = ""                  # blank = use [strategy] name above
+history_bars = 300             # past intervals loaded at startup so the strategy can decide right away
+state_dir = "paper"            # where the simulated account is saved
+
+[live]
+# Scheduled bots (the + tabs on the dashboard). They read your real account balance
+# with a read-only key and, by default, trade SIMULATED money.
+#
+# REAL ORDERS ARE LOCKED. Only change this when you've decided a strategy is good enough
+# to trust with real money. Even then, each tab has its own Real orders switch (off by
+# default), and your API key must have order permission.
+allow_real_orders = false
+max_order_usd = 100.0          # largest single real buy, in dollars (sells are never capped)
+
+[output]
+dir = "results"
